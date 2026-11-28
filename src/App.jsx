@@ -1,5 +1,4 @@
 
-
 import { useEffect, useMemo, useState } from "react";
 import {
   Wind, MapPin, Search, Activity, Sun, Home, Leaf, Clock,
@@ -21,7 +20,8 @@ const menuItems = [
   { name: "Daily Routine", icon: Clock },
   { name: "Family Mode", icon: Users },
   { name: "City Compare", icon: ArrowLeftRight },
-  { name: "Green Travel", icon: Navigation }
+  { name: "Green Travel", icon: Navigation },
+  { name: "Ask AirCare AI", icon: Sparkles }
 ];
 
 const routineTasks = [
@@ -130,7 +130,10 @@ function App() {
   const [compareLoading, setCompareLoading] = useState(false);
   const [checkedTasks, setCheckedTasks] = useState([]);
   const [mobileNav, setMobileNav] = useState(false);
-
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
   async function refreshAir(searchCity = city) {
     if (!searchCity.trim()) {
       setError("Please enter a city name.");
@@ -234,7 +237,40 @@ function App() {
       setCompareLoading(false);
     }
   }
+async function askAirCare(e) {
+  e.preventDefault();
 
+  if (!aiQuestion.trim()) return;
+
+  setAiLoading(true);
+  setAiError("");
+  setAiAnswer("");
+
+  try {
+    const response = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: aiQuestion.trim(),
+        city: weather?.city || city,
+        aqi: weather?.aqi ?? null,
+        profile: familyType
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI request failed.");
+    }
+
+    setAiAnswer(data.answer || "No answer received.");
+  } catch (err) {
+    setAiError(err.message || "Could not reach AirCare AI.");
+  } finally {
+    setAiLoading(false);
+  }
+}
   function toggleTask(task) {
     setCheckedTasks((old) =>
       old.includes(task) ? old.filter((item) => item !== task) : [...old, task]
@@ -485,7 +521,82 @@ function App() {
         </>
       );
     }
+    if (activeMenu === "Ask AirCare AI") {
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <span className="card-kicker">GEMINI-POWERED ASSISTANT</span>
+          <h2>Ask AirCare AI</h2>
+        </div>
+        <Sparkles />
+      </div>
 
+      <section className="panel guidance-panel">
+        <div className="guidance-top">
+          <Sparkles />
+          <div>
+            <h3>How can I help you today?</h3>
+            <p>Ask about your city's air quality and practical everyday steps.</p>
+          </div>
+        </div>
+
+        <p className="data-note">
+          Current context: {weather?.city || city} · AQI {weather?.aqi ?? "loading"} · Profile: {familyType}
+        </p>
+
+        <form onSubmit={askAirCare}>
+          <label className="field-label" htmlFor="ai-question">
+            Your question
+          </label>
+
+          <textarea
+            id="ai-question"
+            value={aiQuestion}
+            onChange={(e) => setAiQuestion(e.target.value)}
+            placeholder="e.g. What precautions should my family take today?"
+            rows={4}
+            required
+            style={{
+              width: "100%",
+              padding: "12px",
+              borderRadius: "10px",
+              border: "1px solid #dbe3ea",
+              font: "inherit",
+              resize: "vertical",
+              marginBottom: "12px"
+            }}
+          />
+
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={aiLoading || !aiQuestion.trim()}
+          >
+            {aiLoading ? "Thinking..." : "Ask AirCare AI"}
+          </button>
+        </form>
+
+        {aiError && <p role="alert" className="error-message">{aiError}</p>}
+
+        {aiAnswer && (
+          <div className="family-result" aria-live="polite">
+            <Sparkles size={25} />
+            <div>
+              <h3>AirCare AI Answer</h3>
+              <p style={{ whiteSpace: "pre-wrap" }}>{aiAnswer}</p>
+            </div>
+          </div>
+        )}
+
+        <p className="data-note">
+          AI responses are general awareness information, not medical advice.
+          Verify local alerts and follow public-health guidance.
+        </p>
+      </section>
+    </>
+  );
+}
     if (activeMenu === "City Compare") {
       return (
         <>
